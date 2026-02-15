@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Cyber Threat Analyzer</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+
+body{
+    margin:0;
+    font-family:'Cairo',sans-serif;
+    background:#020b07;
+    color:#00ff9c;
+    overflow:hidden;
+}
+
+canvas{
+    position:fixed;
+    top:0;
+    left:0;
+    z-index:-1;
+}
+
+.container{
+    width:760px;
+    max-width:95%;
+    margin:70px auto;
+    background:rgba(0,20,10,0.92);
+    padding:25px;
+    border-radius:16px;
+    box-shadow:0 0 40px #00ff9c66;
+}
+
+h1{
+    text-align:center;
+    text-shadow:0 0 15px #00ff9c;
+}
+
+textarea{
+    width:100%;
+    height:180px;
+    background:#001a0d;
+    border:1px solid #00ff9c55;
+    border-radius:10px;
+    padding:12px;
+    color:#00ff9c;
+    font-size:15px;
+    resize:none;
+}
+
+button{
+    width:100%;
+    margin-top:15px;
+    padding:14px;
+    background:#00ff9c;
+    border:none;
+    color:#002b19;
+    font-weight:bold;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+.result{
+    margin-top:20px;
+    padding:18px;
+    background:#001a0d;
+    border-radius:10px;
+    border:1px solid #00ff9c33;
+    line-height:2;
+}
+
+.danger{color:#ff4d4d;font-weight:bold;}
+.medium{color:#ffd633;font-weight:bold;}
+.safe{color:#00ff9c;font-weight:bold;}
+
+.section-title{
+    font-weight:bold;
+    text-decoration:underline;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div class="container">
+<h1>🛡 Cyber Threat Analyzer</h1>
+
+<textarea id="msg" placeholder="الصق الرسالة أو البريد الإلكتروني هنا..."></textarea>
+<button onclick="analyze()">تحليل التهديد</button>
+
+<div class="result" onmouseover="readResult()">
+<p><span class="section-title">النتيجة:</span> <span id="result">—</span></p>
+<p><span class="section-title">نسبة الخطورة:</span> <span id="score">—</span></p>
+<p><span class="section-title">التحليل الأمني:</span> <span id="analysis">—</span></p>
+<p><span class="section-title">التوصية الأمنية:</span> <span id="advice">—</span></p>
+<p><span class="section-title">MITRE ATT&CK:</span> <span id="mitre">—</span></p>
+</div>
+</div>
+
+<audio id="alarm">
+<source src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3">
+</audio>
+
+<!-- 🔗 ربط ملف الداتا -->
+<script src="data.js"></script>
+
+<script>
+/* Matrix Background */
+const c=document.getElementById("matrix"),x=c.getContext("2d");
+c.width=innerWidth;c.height=innerHeight;
+const chars="01",fs=14,cols=c.width/fs,drops=Array(Math.floor(cols)).fill(1);
+setInterval(()=>{
+x.fillStyle="rgba(0,0,0,.05)";
+x.fillRect(0,0,c.width,c.height);
+x.fillStyle="#00ff9c";
+x.font=fs+"px monospace";
+drops.forEach((y,i)=>{
+x.fillText(chars[Math.random()>0.5?1:0],i*fs,y*fs);
+if(y*fs>c.height&&Math.random()>0.975)drops[i]=0;
+drops[i]++;
+});
+},33);
+
+const linkRegex=/https?:\/\/|bit\.ly|tinyurl|\.exe|\.zip|\.ru|\.tk|\.xyz/i;
+let lastSpeech="";
+
+/* صوت محسّن */
+function speak(text){
+    speechSynthesis.cancel();
+    const s=new SpeechSynthesisUtterance(text);
+    s.lang="ar-SA";
+    s.rate=0.85;
+    s.pitch=1;
+    speechSynthesis.speak(s);
+}
+
+/* التحليل */
+function analyze(){
+let t=document.getElementById("msg").value.toLowerCase();
+let score=0;
+let mitre=[];
+
+phishingWords.forEach(w=>{
+if(t.includes(w)){
+    score+=10;
+    mitre.push("T1566 – Phishing");
+}
+});
+
+if(linkRegex.test(t)){
+    score+=25;
+    mitre.push("T1204 – User Execution");
+}
+
+let result="آمن";
+let cls="safe";
+let analysis="لم يتم اكتشاف مؤشرات تصيّد أو تهديد واضح في الرسالة.";
+let advice="يمكنك التعامل مع الرسالة بشكل طبيعي مع الاستمرار بالحذر.";
+
+if(score>=65){
+    result="خطر عالي";
+    cls="danger";
+    analysis="تم اكتشاف رسالة تصيّد احتيالي عالية الخطورة تعتمد على الهندسة الاجتماعية، وتهدف إلى خداع المستخدم للحصول على بيانات حساسة مثل كلمات المرور أو رموز التحقق أو البيانات البنكية.";
+    advice="يوصى بعدم الضغط على أي رابط، وعدم مشاركة أي معلومات شخصية أو مالية، وحذف الرسالة فورًا، مع الإبلاغ عنها للجهة المختصة.";
+    document.getElementById("alarm").play();
+}
+else if(score>=20){
+    result="مشبوه";
+    cls="medium";analysis="الرسالة تحتوي على مؤشرات محتملة للتصيّد الاحتيالي أو محاولات خداع غير مباشرة، وقد تستهدف إثارة الخوف أو الاستعجال.";
+    advice="يوصى بالتحقق من مصدر الرسالة، وعدم التفاعل مع الروابط أو المرفقات حتى التأكد من صحتها.";
+}
+
+document.getElementById("result").innerHTML=`<span class="${cls}">${result}</span>`;
+document.getElementById("score").innerText=score+"%";
+document.getElementById("analysis").innerText=analysis;
+document.getElementById("advice").innerText=advice;
+document.getElementById("mitre").innerText=[...new Set(mitre)].join(", ")||"—";
+
+lastSpeech=`نتيجة التحليل ${result}. ${analysis} التوصية الأمنية: ${advice}`;
+speak(lastSpeech);
+}
+
+/* قراءة عند المرور */
+function readResult(){
+if(lastSpeech) speak(lastSpeech);
+}
+
+/* قراءة عند التركيز */
+document.getElementById("msg").addEventListener("focus",()=>{
+speak("مربع إدخال الرسالة. الرجاء لصق النص ثم الضغط على زر تحليل التهديد.");
+});
+</script>
+
+</body>
+</html>
